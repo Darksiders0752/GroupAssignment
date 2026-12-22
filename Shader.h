@@ -3,6 +3,7 @@
 #include <iostream>
 #include <string>
 #include "Math3D.h"
+using namespace std;
 
 class Shader {
 public:
@@ -22,7 +23,7 @@ public:
         if (!success) {
             char log[512];
             glGetProgramInfoLog(ID, 512, nullptr, log);
-            std::cerr << "SHADER LINK ERROR:\n" << log << "\n";
+            cerr << "SHADER LINK ERROR:\n" << log << "\n";
         }
 
         glDeleteShader(vert);
@@ -64,7 +65,7 @@ private:
         if (!success) {
             char log[512];
             glGetShaderInfoLog(shader, 512, nullptr, log);
-            std::cerr << "SHADER COMPILE ERROR (" << label << "):\n" << log << "\n";
+            cerr << "SHADER COMPILE ERROR (" << label << "):\n" << log << "\n";
         }
         return shader;
     }

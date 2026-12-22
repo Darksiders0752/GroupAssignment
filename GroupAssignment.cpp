@@ -4,8 +4,10 @@
 #include <GLFW/glfw3.h>
 #include <iostream>
 #include <vector>
+#include <string>
 #include <cmath>
 #include <algorithm>
+using namespace std;
 
 #include "Math3D.h"
 #include "Shader.h"
@@ -19,9 +21,10 @@
 
 enum GameState {
     STATE_TITLE = 0,
-    STATE_PLAYING = 1,
-    STATE_GAMEOVER = 2,
-    STATE_VICTORY = 3
+    STATE_PROLOGUE = 1,
+    STATE_PLAYING = 2,
+    STATE_GAMEOVER = 3,
+    STATE_VICTORY = 4
 };
 
 int gWidth = 1280;
@@ -64,7 +67,6 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
     if (gGameState == STATE_PLAYING) {
         gPlayer.processMouse(xoffset, yoffset);
 
-        // Clamp head turning when peeking out from inside a locker
         if (gIsHiding) {
             float yawOffset = wrapAngleDelta(gPlayer.yaw, gLockerBaseYaw);
             if (yawOffset > 55.0f)  yawOffset = 55.0f;
@@ -79,7 +81,7 @@ void mouseCallback(GLFWwindow* window, double xpos, double ypos) {
 
 int main() {
     if (!glfwInit()) {
-        std::cerr << "Failed to initialize GLFW\n";
+        cerr << "Failed to initialize GLFW\n";
         return -1;
     }
 
@@ -89,7 +91,7 @@ int main() {
 
     GLFWwindow* window = glfwCreateWindow(gWidth, gHeight, "ISOLATION//UNKNOWN", nullptr, nullptr);
     if (!window) {
-        std::cerr << "Failed to create GLFW window\n";
+        cerr << "Failed to create GLFW window\n";
         glfwTerminate();
         return -1;
     }
@@ -101,7 +103,7 @@ int main() {
 
     glewExperimental = GL_TRUE;
     if (glewInit() != GLEW_OK) {
-        std::cerr << "Failed to initialize GLEW\n";
+        cerr << "Failed to initialize GLEW\n";
         glfwDestroyWindow(window);
         glfwTerminate();
         return -1;
@@ -123,7 +125,7 @@ int main() {
     }
 
     const Vec3 spawnPos(0.0f, 0.0f, 4.0f);
-    std::vector<LevelBox> section1Level = buildSection1Level();
+    vector<LevelBox> section1Level = buildSection1Level();
     ShadowWall shadowWall;
     AABB safeZone = getSection1SafeZone();
 
@@ -164,13 +166,29 @@ int main() {
     bool mKeyWasDown = false;
     float stateTimer = 0.0f;
 
+    // Sector transition banner
+    float bannerTimer = 0.0f;
+    string bannerTitle = "";
+    string bannerSub = "";
+
+    auto showBanner = [&](const string& title, const string& sub) {
+        bannerTitle = title;
+        bannerSub = sub;
+        bannerTimer = 2.6f;
+        };
+
+    // Prologue typewriter lines
+    const string prologueLine1 = "LOG 001 // SUBJECT AWAKE";
+    const string prologueLine2 = "CONTAINMENT CLEANSE INITIATED";
+    const string prologueLine3 = "REACH THE SURFACE. DO NOT STOP.";
+
     const Vec3 fogSec1(0.07f, 0.08f, 0.10f);
     const Vec3 fogSec2(0.05f, 0.09f, 0.09f);
 
     double lastTime = glfwGetTime();
 
-    std::cout << "=== ISOLATION//UNKNOWN ===\n";
-    std::cout << "WASD: Move | Shift: Sprint | Space: Jump/Wall-Jump | Ctrl/C: Slide/Crouch | E: Interact/Hide | V: POV | R: Restart | 1/2: Jump Section\n";
+    cout << "=== ISOLATION//UNKNOWN ===\n";
+    cout << "WASD: Move | Shift: Sprint | Space: Jump/Wall-Jump | Ctrl/C: Slide/Crouch | E: Interact/Hide | V: POV | R: Restart | 1/2: Jump Section\n";
 
     while (!glfwWindowShouldClose(window)) {
         double currentTime = glfwGetTime();
@@ -178,6 +196,7 @@ int main() {
         if (dt > 0.05f) dt = 0.05f;
         lastTime = currentTime;
         stateTimer += dt;
+        if (bannerTimer > 0.0f) bannerTimer = max(0.0f, bannerTimer - dt);
 
         if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS) {
             glfwSetWindowShouldClose(window, true);
@@ -204,37 +223,61 @@ int main() {
             activeLockerIndex = -1;
             resetSection1();
             gGameState = STATE_PLAYING;
-            std::cout << "[SECTION 1] Parkour Escape\n";
+            showBanner("SECTOR 01", "CONTAINMENT BREACH");
+            cout << "[SECTION 1] Parkour Escape\n";
         }
         if (glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS) {
             currentSection = 2;
             activeLockerIndex = -1;
             resetSection2();
             gGameState = STATE_PLAYING;
-            std::cout << "[SECTION 2] Exploration - Collect 3 cores, crouch (Ctrl) past Sentinel, hide (E) from Rusher & Stalker!\n";
+            showBanner("SECTOR 02", "AUXILIARY BAY");
+            cout << "[SECTION 2] Exploration\n";
         }
 
-        if (rPressed && gGameState != STATE_VICTORY) {
+        if (rPressed && gGameState == STATE_PLAYING) {
             activeLockerIndex = -1;
-            if (currentSection == 1) resetSection1();
-            else resetSection2();
-            gGameState = STATE_PLAYING;
-            std::cout << "[RESET] Section " << currentSection << " restarted.\n";
+            if (currentSection == 1) {
+                resetSection1();
+                showBanner("SECTOR 01", "CONTAINMENT BREACH");
+            }
+            else {
+                resetSection2();
+                showBanner("SECTOR 02", "AUXILIARY BAY");
+            }
+            cout << "[RESET] Section " << currentSection << " restarted.\n";
         }
 
         if (gGameState == STATE_TITLE) {
             if (spacePressed) {
+                gGameState = STATE_PROLOGUE;
+                stateTimer = 0.0f;
+                cout << "[PROLOGUE] Showing intro log...\n";
+            }
+        }
+        else if (gGameState == STATE_PROLOGUE) {
+            const float totalTypeTime = 5.0f;
+            if (spacePressed || stateTimer > totalTypeTime + 2.2f) {
+                currentSection = 1;
+                resetSection1();
                 gGameState = STATE_PLAYING;
                 gFirstMouse = true;
                 stateTimer = 0.0f;
-                std::cout << "[START] Entering Section 1: Parkour Escape\n";
+                showBanner("SECTOR 01", "CONTAINMENT BREACH");
+                cout << "[START] Entering Sector 01: Containment Breach\n";
             }
         }
         else if (gGameState == STATE_GAMEOVER) {
-            if (spacePressed) {
+            if (spacePressed || rPressed) {
                 activeLockerIndex = -1;
-                if (currentSection == 1) resetSection1();
-                else resetSection2();
+                if (currentSection == 1) {
+                    resetSection1();
+                    showBanner("SECTOR 01", "CONTAINMENT BREACH");
+                }
+                else {
+                    resetSection2();
+                    showBanner("SECTOR 02", "AUXILIARY BAY");
+                }
                 gGameState = STATE_PLAYING;
                 gFirstMouse = true;
                 stateTimer = 0.0f;
@@ -242,27 +285,26 @@ int main() {
         }
         else if (gGameState == STATE_VICTORY) {
             if (rPressed) {
-                // Restart from Section 1
                 currentSection = 1;
                 activeLockerIndex = -1;
                 resetSection1();
                 gGameState = STATE_PLAYING;
                 gFirstMouse = true;
                 stateTimer = 0.0f;
-                std::cout << "[RESTART] Starting from Section 1.\n";
+                showBanner("SECTOR 01", "CONTAINMENT BREACH");
+                cout << "[RESTART] Starting from Sector 01.\n";
             }
             else if (mPressed || spacePressed) {
-                // Return to Main Menu (Title Screen)
                 currentSection = 1;
                 activeLockerIndex = -1;
                 resetSection1();
                 gGameState = STATE_TITLE;
                 stateTimer = 0.0f;
-                std::cout << "[MENU] Returned to Title Screen.\n";
+                cout << "[MENU] Returned to Title Screen.\n";
             }
         }
 
-        const std::vector<LevelBox>& activeLevel = (currentSection == 1) ? section1Level : sec2.staticLevel;
+        const vector<LevelBox>& activeLevel = (currentSection == 1) ? section1Level : sec2.staticLevel;
         bool nearLocker = false;
 
         if (gGameState == STATE_PLAYING) {
@@ -271,14 +313,15 @@ int main() {
                 shadowWall.update(dt);
 
                 if (gPlayer.getAABB().overlaps(shadowWall.getAABB()) || gPlayer.pos.y < -10.0f) {
-                    std::cout << "[FAIL] Caught in Section 1! Press SPACE or R to retry.\n";
+                    cout << "[FAIL] Caught in Sector 01!\n";
                     gGameState = STATE_GAMEOVER;
                     stateTimer = 0.0f;
                 }
                 else if (gPlayer.getAABB().overlaps(safeZone)) {
                     currentSection = 2;
                     resetSection2();
-                    std::cout << "[CLEAR] Section 1 complete! Entering Section 2: Exploration.\n";
+                    showBanner("SECTOR 02", "AUXILIARY BAY");
+                    cout << "[CLEAR] Sector 01 complete! Entering Sector 02.\n";
                 }
             }
             else {
@@ -299,7 +342,6 @@ int main() {
                         gPlayer.pos = Vec3(lk.pos.x, 0.0f, lk.pos.z) + lk.exitOffset;
                         gPlayer.vel = Vec3(0.0f, 0.0f, 0.0f);
                         activeLockerIndex = -1;
-                        std::cout << "[LOCKER] Exited locker.\n";
                     }
                     else {
                         for (size_t i = 0; i < sec2.lockers.size(); ++i) {
@@ -311,11 +353,9 @@ int main() {
                                 Vec3 outDir = Vec3::normalize(lk.exitOffset);
                                 gPlayer.pos = Vec3(lk.pos.x, 0.0f, lk.pos.z);
                                 gPlayer.vel = Vec3(0.0f, 0.0f, 0.0f);
-                                gLockerBaseYaw = std::atan2(outDir.z, outDir.x) * (180.0f / PI);
+                                gLockerBaseYaw = atan2(outDir.z, outDir.x) * (180.0f / PI);
                                 gPlayer.yaw = gLockerBaseYaw;
                                 gPlayer.pitch = 0.0f;
-
-                                std::cout << "[LOCKER] Hidden! Peek left/right with mouse. Press E to exit.\n";
                                 break;
                             }
                         }
@@ -341,18 +381,15 @@ int main() {
                     for (auto& k : sec2.keys) {
                         if (!k.collected && k.isPlayerNear(gPlayer.pos)) {
                             k.collected = true;
-                            std::cout << "[KEY] Collected Energy Core (" << sec2.keysCollected() << "/" << sec2.keys.size() << ")\n";
                             if (sec2.keysCollected() == static_cast<int>(sec2.keys.size())) {
                                 sec2.exitUnlocked = true;
                                 sec2.staticLevel[sec2.exitDoorIndex].collidable = false;
                                 sec2.staticLevel[sec2.exitDoorIndex].color = Vec3(0.18f, 0.72f, 0.35f);
-                                std::cout << "[DOOR] All cores collected! Exit blast door is now unlocked!\n";
                             }
                         }
                     }
 
                     if (gPlayer.pos.y < sec2.toxicFloorY) {
-                        std::cout << "[FAIL] Fell into the toxic pit! Press SPACE or R to retry.\n";
                         gGameState = STATE_GAMEOVER;
                         stateTimer = 0.0f;
                     }
@@ -360,27 +397,23 @@ int main() {
                     if (sec2.exitUnlocked && gPlayer.getAABB().overlaps(sec2.exitZone)) {
                         gGameState = STATE_VICTORY;
                         stateTimer = 0.0f;
-                        std::cout << "[VICTORY] Escaped Section 2! Press R to restart or M for Main Menu.\n";
                     }
                 }
 
                 if (gGameState == STATE_PLAYING) {
                     if (rusher.update(dt, gPlayer.pos, gIsHiding)) {
-                        std::cout << "[FAIL] Hit by The Rusher! Press SPACE or R to retry.\n";
                         gIsHiding = false;
                         activeLockerIndex = -1;
                         gGameState = STATE_GAMEOVER;
                         stateTimer = 0.0f;
                     }
                     else if (sentinel.checkPlayerCaught(gPlayer.pos, gPlayer.isCrouching, gIsHiding)) {
-                        std::cout << "[FAIL] Caught by The Sentinel! Press SPACE or R to retry.\n";
                         gIsHiding = false;
                         activeLockerIndex = -1;
                         gGameState = STATE_GAMEOVER;
                         stateTimer = 0.0f;
                     }
                     else if (stalker.update(dt, gPlayer.pos, gPlayer.isCrouching, gIsHiding)) {
-                        std::cout << "[FAIL] Caught by The Stalker! Press SPACE or R to retry.\n";
                         gIsHiding = false;
                         activeLockerIndex = -1;
                         gGameState = STATE_GAMEOVER;
@@ -392,7 +425,7 @@ int main() {
 
         Vec3 fogColor = (currentSection == 1) ? fogSec1 : fogSec2;
         if (currentSection == 2 && rusher.isWarning() && gGameState == STATE_PLAYING) {
-            float pulse = 0.5f + 0.5f * std::sin(static_cast<float>(currentTime) * 28.0f);
+            float pulse = 0.5f + 0.5f * sin(static_cast<float>(currentTime) * 28.0f);
             fogColor = Vec3(0.05f + pulse * 0.25f, 0.04f, 0.05f);
         }
 
@@ -406,8 +439,8 @@ int main() {
         float fov = gPlayer.currentFov;
         Vec3 target;
 
-        if (gGameState == STATE_TITLE) {
-            float sway = std::sin(static_cast<float>(currentTime) * 0.35f) * 1.1f;
+        if (gGameState == STATE_TITLE || gGameState == STATE_PROLOGUE) {
+            float sway = sin(static_cast<float>(currentTime) * 0.35f) * 1.1f;
             camPos = Vec3(sway, 2.6f, 6.5f);
             target = Vec3(0.0f, 1.4f, -20.0f);
             camUp = Vec3(0.0f, 1.0f, 0.0f);
@@ -418,8 +451,8 @@ int main() {
             Vec3 outDir = Vec3::normalize(lk.exitOffset);
 
             float t = static_cast<float>(currentTime);
-            float breathY = std::sin(t * 2.1f) * 0.022f;
-            float breathSide = std::sin(t * 1.05f) * 0.014f;
+            float breathY = sin(t * 2.1f) * 0.022f;
+            float breathSide = sin(t * 1.05f) * 0.014f;
             Vec3 sideDir = Vec3::normalize(Vec3::cross(outDir, Vec3(0.0f, 1.0f, 0.0f)));
 
             camPos = Vec3(lk.pos.x, 1.55f + breathY, lk.pos.z) + outDir * 0.35f + sideDir * breathSide;
@@ -459,14 +492,14 @@ int main() {
             stalker.draw(box, shader);
         }
 
-        if (!gIsHiding && gGameState != STATE_TITLE) {
+        if (!gIsHiding && gGameState != STATE_TITLE && gGameState != STATE_PROLOGUE) {
             gPlayer.drawBody(box, shader);
         }
 
         hud.begin();
 
         if (gGameState == STATE_TITLE) {
-            float pulse = 0.65f + 0.35f * std::sin(static_cast<float>(currentTime) * 3.2f);
+            float pulse = 0.65f + 0.35f * sin(static_cast<float>(currentTime) * 3.2f);
             hud.drawRect(0.0f, 0.0f, 2.0f, 2.0f, 0.02f, 0.03f, 0.05f, 0.48f);
             hud.drawRect(0.0f, 0.16f, 1.38f, 0.012f, 0.18f, 0.92f, 1.00f, 0.92f);
             hud.drawRect(0.0f, 0.04f, 1.34f, 0.18f, 0.04f, 0.07f, 0.10f, 0.86f);
@@ -477,12 +510,33 @@ int main() {
             hud.drawRect(0.0f, -0.34f, 0.52f, 0.065f, 0.03f, 0.05f, 0.07f, 0.90f);
             hud.drawText("PRESS SPACE", 0.0f, -0.34f, 0.010f, aspect, 0.90f, 0.96f, 1.00f, pulse);
         }
+        else if (gGameState == STATE_PROLOGUE) {
+            hud.drawRect(0.0f, 0.0f, 2.0f, 2.0f, 0.01f, 0.02f, 0.03f, 0.90f);
+            hud.drawRect(0.0f, 0.42f, 1.48f, 0.008f, 0.18f, 0.92f, 1.00f, 0.65f);
+            hud.drawRect(0.0f, -0.32f, 1.48f, 0.008f, 0.18f, 0.92f, 1.00f, 0.65f);
+
+            const float charsPerSec = 18.0f;
+            size_t totalChars = static_cast<size_t>(stateTimer * charsPerSec);
+
+            size_t n1 = min(totalChars, prologueLine1.size());
+            size_t rem = (totalChars > prologueLine1.size()) ? (totalChars - prologueLine1.size()) : 0;
+            size_t n2 = min(rem, prologueLine2.size());
+            rem = (rem > prologueLine2.size()) ? (rem - prologueLine2.size()) : 0;
+            size_t n3 = min(rem, prologueLine3.size());
+
+            hud.drawText(prologueLine1.substr(0, n1), 0.0f, 0.20f, 0.012f, aspect, 0.18f, 0.92f, 1.00f, 0.95f);
+            hud.drawText(prologueLine2.substr(0, n2), 0.0f, 0.02f, 0.011f, aspect, 0.95f, 0.35f, 0.35f, 0.95f);
+            hud.drawText(prologueLine3.substr(0, n3), 0.0f, -0.14f, 0.011f, aspect, 0.90f, 0.96f, 1.00f, 0.95f);
+
+            float blink = 0.55f + 0.45f * sin(static_cast<float>(currentTime) * 4.5f);
+            hud.drawText("[SPACE] SKIP", 0.0f, -0.58f, 0.008f, aspect, 0.65f, 0.78f, 0.85f, blink);
+        }
         else {
             if (!gIsHiding && gGameState == STATE_PLAYING) {
-                float horizSpeed = std::sqrt(gPlayer.vel.x * gPlayer.vel.x + gPlayer.vel.z * gPlayer.vel.z);
-                float speedIntensity = std::clamp((horizSpeed - 6.5f) / 6.0f, 0.0f, 1.0f);
+                float horizSpeed = sqrt(gPlayer.vel.x * gPlayer.vel.x + gPlayer.vel.z * gPlayer.vel.z);
+                float speedIntensity = clamp((horizSpeed - 6.5f) / 6.0f, 0.0f, 1.0f);
                 if (gPlayer.isWallRunning) {
-                    hud.drawSpeedLines(std::max(speedIntensity, 0.75f), static_cast<float>(currentTime), 0.72f, 0.35f, 1.00f);
+                    hud.drawSpeedLines(max(speedIntensity, 0.75f), static_cast<float>(currentTime), 0.72f, 0.35f, 1.00f);
                 }
                 else if (speedIntensity > 0.05f) {
                     hud.drawSpeedLines(speedIntensity, static_cast<float>(currentTime), 0.18f, 0.92f, 1.00f);
@@ -498,11 +552,11 @@ int main() {
             hud.drawRect(0.0f, 0.0f, 0.004f / aspect, crossH * 1.4f, crossR, crossG, crossB, 0.85f);
 
             if (currentSection == 1) {
-                float progress = std::clamp((4.0f - gPlayer.pos.z) / 93.0f, 0.0f, 1.0f);
+                float progress = clamp((4.0f - gPlayer.pos.z) / 93.0f, 0.0f, 1.0f);
                 hud.drawRect(0.0f, 0.90f, 0.70f, 0.032f, 0.10f, 0.10f, 0.10f, 0.65f);
                 hud.drawRect(-0.35f + (progress * 0.35f), 0.90f, progress * 0.70f, 0.020f, 0.20f, 0.85f, 0.40f, 0.90f);
 
-                float wallProg = std::clamp((4.0f - shadowWall.z) / 93.0f, 0.0f, 1.0f);
+                float wallProg = clamp((4.0f - shadowWall.z) / 93.0f, 0.0f, 1.0f);
                 hud.drawRect(-0.35f + wallProg * 0.70f, 0.90f, 0.014f, 0.042f, 0.95f, 0.15f, 0.35f, 0.95f);
             }
             else {
@@ -537,8 +591,17 @@ int main() {
                 }
             }
 
+            // Sector transition banner (fades out smoothly)
+            if (bannerTimer > 0.0f && gGameState == STATE_PLAYING) {
+                float a = min(1.0f, bannerTimer * 1.4f);
+                hud.drawRect(0.0f, 0.54f, 1.05f, 0.18f, 0.02f, 0.04f, 0.06f, 0.72f * a);
+                hud.drawRect(0.0f, 0.63f, 1.05f, 0.008f, 0.18f, 0.92f, 1.00f, 0.90f * a);
+                hud.drawText(bannerTitle, 0.0f, 0.57f, 0.013f, aspect, 0.18f, 0.92f, 1.00f, a);
+                hud.drawText(bannerSub, 0.0f, 0.49f, 0.009f, aspect, 0.90f, 0.96f, 1.00f, 0.90f * a);
+            }
+
             if (gGameState == STATE_GAMEOVER) {
-                float fade = std::min(1.0f, stateTimer * 3.0f);
+                float fade = min(1.0f, stateTimer * 3.0f);
                 hud.drawRect(0.0f, 0.0f, 2.0f, 2.0f, 0.45f, 0.03f, 0.06f, 0.45f * fade);
                 hud.drawRect(0.0f, 0.02f, 1.00f, 0.18f, 0.95f, 0.14f, 0.22f, 0.90f * fade);
                 hud.drawRect(0.0f, 0.02f, 0.94f, 0.14f, 0.06f, 0.02f, 0.03f, 0.92f * fade);
@@ -546,13 +609,12 @@ int main() {
                 hud.drawText("PRESS SPACE", 0.0f, -0.22f, 0.010f, aspect, 0.95f, 0.95f, 0.95f, 0.85f * fade);
             }
             else if (gGameState == STATE_VICTORY) {
-                float fade = std::min(1.0f, stateTimer * 2.5f);
+                float fade = min(1.0f, stateTimer * 2.5f);
                 hud.drawRect(0.0f, 0.0f, 2.0f, 2.0f, 0.02f, 0.18f, 0.10f, 0.40f * fade);
                 hud.drawRect(0.0f, 0.08f, 0.92f, 0.18f, 0.18f, 0.88f, 0.42f, 0.90f * fade);
                 hud.drawRect(0.0f, 0.08f, 0.86f, 0.14f, 0.02f, 0.07f, 0.04f, 0.92f * fade);
                 hud.drawText("ESCAPED", 0.0f, 0.08f, 0.020f, aspect, 0.22f, 0.95f, 0.48f, fade);
 
-                // Two clear options: Restart (R) or Main Menu (M / Space)
                 hud.drawRect(0.0f, -0.18f, 0.72f, 0.08f, 0.02f, 0.07f, 0.04f, 0.82f * fade);
                 hud.drawText("[R] RESTART", 0.0f, -0.18f, 0.010f, aspect, 0.90f, 1.00f, 0.94f, 0.95f * fade);
 

@@ -6,6 +6,7 @@
 #include "World.h"
 #include "BoxRenderer.h"
 #include "Shader.h"
+using namespace std;
 
 class Player {
 public:
@@ -55,9 +56,9 @@ public:
         float yRad = toRadians(yaw);
         float pRad = toRadians(pitch);
         return Vec3::normalize({
-            std::cos(yRad) * std::cos(pRad),
-            std::sin(pRad),
-            std::sin(yRad) * std::cos(pRad)
+            cos(yRad) * cos(pRad),
+            sin(pRad),
+            sin(yRad) * cos(pRad)
             });
     }
 
@@ -65,14 +66,14 @@ public:
         Vec3 forward = getForward();
         Vec3 right = Vec3::normalize(Vec3::cross(forward, { 0.0f, 1.0f, 0.0f }));
         float r = toRadians(camRoll);
-        return Vec3::normalize(Vec3(0.0f, 1.0f, 0.0f) * std::cos(r) + right * std::sin(r));
+        return Vec3::normalize(Vec3(0.0f, 1.0f, 0.0f) * cos(r) + right * sin(r));
     }
 
     Vec3 getEyePosition() const {
         return { pos.x, pos.y + currentHeight - 0.15f, pos.z };
     }
 
-    Vec3 getCameraPosition(const std::vector<LevelBox>& level) const {
+    Vec3 getCameraPosition(const vector<LevelBox>& level) const {
         Vec3 eye = getEyePosition();
         if (!thirdPerson) return eye;
 
@@ -100,7 +101,7 @@ public:
         if (!thirdPerson) return;
 
         float faceYawDeg = -yaw + 90.0f;
-        float hSpeed = std::sqrt(vel.x * vel.x + vel.z * vel.z);
+        float hSpeed = sqrt(vel.x * vel.x + vel.z * vel.z);
         bool moving = isGrounded && hSpeed > 0.4f;
         bool sprinting = moving && hSpeed > (walkSpeed + 1.0f);
 
@@ -121,11 +122,11 @@ public:
             bodyLean = -24.0f;
             bodyRoll = static_cast<float>(wallRunSide) * 32.0f;
             float phase = animTime * 1.45f;
-            float s = std::sin(phase);
+            float s = sin(phase);
             lThigh = s * 46.0f;
             rThigh = -s * 46.0f;
-            lKnee = std::max(0.0f, -s) * 58.0f + 16.0f;
-            rKnee = std::max(0.0f, s) * 58.0f + 16.0f;
+            lKnee = max(0.0f, -s) * 58.0f + 16.0f;
+            rKnee = max(0.0f, s) * 58.0f + 16.0f;
             lShoulder = -s * 38.0f;
             rShoulder = s * 38.0f;
             lElbow = -55.0f;
@@ -154,31 +155,31 @@ public:
             hipHeight = 0.62f;
             bodyLean = -24.0f;
             float phase = moving ? animTime * 0.85f : 0.0f;
-            float s = moving ? std::sin(phase) : 0.0f;
+            float s = moving ? sin(phase) : 0.0f;
             lThigh = -26.0f + s * 28.0f;
             rThigh = -26.0f - s * 28.0f;
-            lKnee = 54.0f + std::max(0.0f, -s) * 20.0f;
-            rKnee = 54.0f + std::max(0.0f, s) * 20.0f;
+            lKnee = 54.0f + max(0.0f, -s) * 20.0f;
+            rKnee = 54.0f + max(0.0f, s) * 20.0f;
             lShoulder = -s * 22.0f; lElbow = -45.0f;
             rShoulder = s * 22.0f; rElbow = -45.0f;
         }
         else if (moving) {
             float amp = sprinting ? 50.0f : 30.0f;
             bodyLean = sprinting ? -19.0f : -6.0f;
-            float s = std::sin(animTime);
-            hipBob = std::fabs(std::cos(animTime)) * (sprinting ? 0.055f : 0.025f);
+            float s = sin(animTime);
+            hipBob = fabs(cos(animTime)) * (sprinting ? 0.055f : 0.025f);
 
             lThigh = s * amp;
             rThigh = -s * amp;
-            lKnee = std::max(0.0f, -s) * (sprinting ? 68.0f : 38.0f) + 8.0f;
-            rKnee = std::max(0.0f, s) * (sprinting ? 68.0f : 38.0f) + 8.0f;
+            lKnee = max(0.0f, -s) * (sprinting ? 68.0f : 38.0f) + 8.0f;
+            rKnee = max(0.0f, s) * (sprinting ? 68.0f : 38.0f) + 8.0f;
             lAnkle = (lThigh < 0.0f) ? 10.0f : -12.0f;
             rAnkle = (rThigh < 0.0f) ? 10.0f : -12.0f;
 
             lShoulder = -s * (amp * 0.9f);
             rShoulder = s * (amp * 0.9f);
-            lElbow = sprinting ? (-68.0f + std::max(0.0f, -s) * 20.0f) : -28.0f;
-            rElbow = sprinting ? (-68.0f + std::max(0.0f, s) * 20.0f) : -28.0f;
+            lElbow = sprinting ? (-68.0f + max(0.0f, -s) * 20.0f) : -28.0f;
+            rElbow = sprinting ? (-68.0f + max(0.0f, s) * 20.0f) : -28.0f;
         }
         else {
             // Subtle idle breathing stance
@@ -347,7 +348,7 @@ public:
         animTime = 0.0f;
     }
 
-    void update(GLFWwindow* window, float dt, const std::vector<LevelBox>& level) {
+    void update(GLFWwindow* window, float dt, const vector<LevelBox>& level) {
         bool povKeyDown = glfwGetKey(window, GLFW_KEY_V) == GLFW_PRESS;
         if (povKeyDown && !povKeyWasDown) {
             thirdPerson = !thirdPerson;
@@ -357,7 +358,7 @@ public:
         if (wallRunCooldown > 0.0f) wallRunCooldown -= dt;
 
         float yRad = toRadians(yaw);
-        Vec3 flatForward = Vec3::normalize({ std::cos(yRad), 0.0f, std::sin(yRad) });
+        Vec3 flatForward = Vec3::normalize({ cos(yRad), 0.0f, sin(yRad) });
         Vec3 flatRight = Vec3::normalize(Vec3::cross(flatForward, { 0.0f, 1.0f, 0.0f }));
 
         Vec3 wishDir{ 0.0f, 0.0f, 0.0f };
@@ -483,7 +484,7 @@ public:
         float targetRoll = isWallRunning ? (static_cast<float>(wallRunSide) * 13.0f) : 0.0f;
         camRoll += (targetRoll - camRoll) * (dt * 10.0f > 1.0f ? 1.0f : dt * 10.0f);
 
-        float hSpeed = std::sqrt(vel.x * vel.x + vel.z * vel.z);
+        float hSpeed = sqrt(vel.x * vel.x + vel.z * vel.z);
         float targetFov = 70.0f + ((hSpeed > walkSpeed) ? (hSpeed - walkSpeed) * 2.2f : 0.0f);
         if (targetFov > 88.0f) targetFov = 88.0f;
         currentFov += (targetFov - currentFov) * (dt * 8.0f > 1.0f ? 1.0f : dt * 8.0f);
@@ -498,14 +499,14 @@ public:
     }
 
 private:
-    bool wouldCollide(const AABB& box, const std::vector<LevelBox>& level) const {
+    bool wouldCollide(const AABB& box, const vector<LevelBox>& level) const {
         for (const auto& b : level) {
             if (b.collidable && box.overlaps(b.getAABB())) return true;
         }
         return false;
     }
 
-    void resolveAxis(const std::vector<LevelBox>& level, int axis) {
+    void resolveAxis(const vector<LevelBox>& level, int axis) {
         AABB pBox = getAABB();
         for (const auto& b : level) {
             if (!b.collidable) continue;

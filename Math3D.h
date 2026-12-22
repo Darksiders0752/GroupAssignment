@@ -1,5 +1,6 @@
 #pragma once
 #include <cmath>
+using namespace std;
 
 constexpr float PI = 3.14159265359f;
 
@@ -32,7 +33,7 @@ struct Vec3 {
     }
 
     static float length(const Vec3& v) {
-        return std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+        return sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
     }
 
     static Vec3 normalize(const Vec3& v) {
@@ -84,7 +85,7 @@ struct Mat4 {
     static Mat4 rotateX(float deg) {
         Mat4 res = identity();
         float r = toRadians(deg);
-        float c = std::cos(r), s = std::sin(r);
+        float c = cos(r), s = sin(r);
         res.m[5] = c;  res.m[9] = -s;
         res.m[6] = s;  res.m[10] = c;
         return res;
@@ -93,7 +94,7 @@ struct Mat4 {
     static Mat4 rotateY(float deg) {
         Mat4 res = identity();
         float r = toRadians(deg);
-        float c = std::cos(r), s = std::sin(r);
+        float c = cos(r), s = sin(r);
         res.m[0] = c; res.m[8] = s;
         res.m[2] = -s; res.m[10] = c;
         return res;
@@ -115,7 +116,7 @@ struct Mat4 {
 
     static Mat4 perspective(float fovDeg, float aspect, float nearZ, float farZ) {
         Mat4 res;
-        float tanHalf = std::tan(toRadians(fovDeg) * 0.5f);
+        float tanHalf = tan(toRadians(fovDeg) * 0.5f);
         res.m[0] = 1.0f / (aspect * tanHalf);
         res.m[5] = 1.0f / tanHalf;
         res.m[10] = -(farZ + nearZ) / (farZ - nearZ);

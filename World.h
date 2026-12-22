@@ -3,6 +3,7 @@
 #include "Math3D.h"
 #include "Shader.h"
 #include "BoxRenderer.h"
+using namespace std;
 
 struct AABB {
     Vec3 min;
@@ -27,7 +28,7 @@ struct LevelBox {
     }
 };
 
-inline void drawLevel(const std::vector<LevelBox>& boxes, const BoxRenderer& renderer, const Shader& shader) {
+inline void drawLevel(const vector<LevelBox>& boxes, const BoxRenderer& renderer, const Shader& shader) {
     for (const auto& b : boxes) {
         renderer.draw(shader, b.pos, b.scale, b.color);
     }

@@ -5,6 +5,7 @@
 #include "World.h"
 #include "BoxRenderer.h"
 #include "Shader.h"
+using namespace std;
 
 struct Locker {
     Vec3 pos{ 0.0f, 1.15f, 0.0f };
@@ -41,13 +42,13 @@ struct KeyItem {
         if (collected) return false;
         float dx = playerPos.x - pos.x;
         float dz = playerPos.z - pos.z;
-        float dy = std::fabs((playerPos.y + 0.9f) - pos.y);
+        float dy = fabs((playerPos.y + 0.9f) - pos.y);
         return (dx * dx + dz * dz) < (maxDist * maxDist) && dy < 1.6f;
     }
 
     void draw(const BoxRenderer& box, const Shader& shader, float time) const {
         if (collected) return;
-        float bob = std::sin(time * 3.5f) * 0.18f;
+        float bob = sin(time * 3.5f) * 0.18f;
         Vec3 p = pos + Vec3(0.0f, bob, 0.0f);
         // Glowing Energy Core
         box.draw(shader, p, Vec3(0.42f, 0.42f, 0.42f), Vec3(0.98f, 0.86f, 0.18f));
@@ -57,9 +58,9 @@ struct KeyItem {
 };
 
 struct Section2Data {
-    std::vector<LevelBox> staticLevel;
-    std::vector<Locker> lockers;
-    std::vector<KeyItem> keys;
+    vector<LevelBox> staticLevel;
+    vector<Locker> lockers;
+    vector<KeyItem> keys;
 
     int movingPlatformIndex = -1;
     int exitDoorIndex = -1;
@@ -89,7 +90,7 @@ struct Section2Data {
         if (movingPlatformIndex < 0) return 0.0f;
         float prevY = staticLevel[movingPlatformIndex].pos.y;
         platTime += dt;
-        float newY = platBaseY + std::sin(platTime * platSpeed) * platAmplitude;
+        float newY = platBaseY + sin(platTime * platSpeed) * platAmplitude;
         staticLevel[movingPlatformIndex].pos.y = newY;
         return newY - prevY;
     }

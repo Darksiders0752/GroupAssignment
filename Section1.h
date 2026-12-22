@@ -5,6 +5,7 @@
 #include "World.h"
 #include "BoxRenderer.h"
 #include "Shader.h"
+using namespace std;
 
 struct ShadowWall {
     float z = 14.0f;         // Starts behind the player (spawn is z = 4.0)
@@ -40,8 +41,8 @@ struct ShadowWall {
     }
 };
 
-inline std::vector<LevelBox> buildSection1Level() {
-    std::vector<LevelBox> level;
+inline vector<LevelBox> buildSection1Level() {
+    vector<LevelBox> level;
 
     const Vec3 wallColor(0.72f, 0.66f, 0.38f);   // Liminal yellow
     const Vec3 ceilColor(0.55f, 0.52f, 0.35f);

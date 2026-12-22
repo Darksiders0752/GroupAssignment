@@ -5,6 +5,7 @@
 #include "Math3D.h"
 #include "Shader.h"
 #include "BoxRenderer.h"
+using namespace std;
 
 struct Rusher {
     Vec3 pos = Vec3(0.0f, 1.3f, -40.0f);
@@ -57,9 +58,9 @@ struct Rusher {
             }
 
             if (!playerHiding) {
-                float dx = std::abs(playerPos.x - pos.x);
-                float dz = std::abs(playerPos.z - pos.z);
-                float dy = std::abs(playerPos.y - (pos.y - 1.3f));
+                float dx = abs(playerPos.x - pos.x);
+                float dz = abs(playerPos.z - pos.z);
+                float dy = abs(playerPos.y - (pos.y - 1.3f));
                 if (dx < 2.2f && dz < 1.8f && dy < 2.2f) {
                     return true;
                 }
@@ -71,7 +72,7 @@ struct Rusher {
     void draw(BoxRenderer& box, Shader& shader) const {
         if (!active && !warning) return;
 
-        float pulse = 0.5f + 0.5f * std::sin(animTime * 24.0f);
+        float pulse = 0.5f + 0.5f * sin(animTime * 24.0f);
         Vec3 coreColor = warning
             ? Vec3(1.0f, 0.25f + 0.55f * pulse, 0.15f)
             : Vec3(1.0f, 0.10f, 0.18f);
@@ -109,7 +110,7 @@ struct Sentinel {
         }
         float dx = playerPos.x - pos.x;
         float dz = playerPos.z - pos.z;
-        float dist = std::sqrt(dx * dx + dz * dz);
+        float dist = sqrt(dx * dx + dz * dz);
 
         if (dist < detectRadius && !playerCrouching) {
             alert = true;
@@ -121,7 +122,7 @@ struct Sentinel {
 
     void draw(BoxRenderer& box, Shader& shader) {
         timeAcc += 0.016f;
-        float pulse = 0.5f + 0.5f * std::sin(timeAcc * 6.0f);
+        float pulse = 0.5f + 0.5f * sin(timeAcc * 6.0f);
         Vec3 eyeColor = alert
             ? Vec3(1.0f, 0.12f, 0.15f)
             : Vec3(0.95f, 0.65f + 0.25f * pulse, 0.12f);
@@ -143,15 +144,15 @@ struct Sentinel {
         float r = detectRadius;
         for (int i = 0; i < 12; ++i) {
             float angle = (static_cast<float>(i) / 12.0f) * 6.28318f + timeAcc * 0.4f;
-            float rx = pos.x + std::cos(angle) * r;
-            float rz = pos.z + std::sin(angle) * r;
+            float rx = pos.x + cos(angle) * r;
+            float rz = pos.z + sin(angle) * r;
             box.draw(shader, Vec3(rx, 0.04f, rz), Vec3(0.45f, 0.05f, 0.45f), ringColor);
         }
     }
 };
 
 struct Stalker {
-    std::vector<Vec3> waypoints;
+    vector<Vec3> waypoints;
     int currentWaypoint = 0;
     Vec3 pos = Vec3(-4.5f, 1.1f, -16.5f);
     Vec3 forward = Vec3(1.0f, 0.0f, 0.0f);
@@ -211,7 +212,7 @@ struct Stalker {
     }
 
     void draw(BoxRenderer& box, Shader& shader) const {
-        float stride = std::sin(animTime * 7.5f) * 0.28f;
+        float stride = sin(animTime * 7.5f) * 0.28f;
         Vec3 right = Vec3::normalize(Vec3::cross(forward, Vec3(0.0f, 1.0f, 0.0f)));
         Vec3 eyeColor = alert ? Vec3(1.0f, 0.12f, 0.18f) : Vec3(0.18f, 0.88f, 0.98f);
 
