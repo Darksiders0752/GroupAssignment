@@ -1,218 +1,243 @@
 #pragma once
 #include <vector>
 #include <cmath>
-#include <iostream>
+#include <algorithm>
 #include "Math3D.h"
-#include "World.h"
-#include "BoxRenderer.h"
 #include "Shader.h"
+#include "BoxRenderer.h"
 
-// ---------------------------------------------------------------------------
-// 1. THE RUSHER (Charger Threat)
-// Cooldown -> Warning (screen flicker cue) -> High-speed charge down Z
-// Counterplay: Hide inside a locker (press E) before it sweeps through.
-// ---------------------------------------------------------------------------
 struct Rusher {
-    enum State { COOLDOWN, WARNING, CHARGING };
-    State state = COOLDOWN;
-
-    float timer = 10.0f;       // Initial delay before first warning
-    float cooldownTime = 16.0f;
-    float warningTime = 2.5f;
-
-    Vec3 pos{ 0.0f, 1.5f, 18.0f };
-    float startZ = 18.0f;
-    float endZ = -48.0f;
-    float chargeSpeed = 28.0f;
-    Vec3 size{ 2.6f, 2.8f, 2.6f };
+    Vec3 pos = Vec3(0.0f, 1.3f, -40.0f);
+    float speed = 28.0f;
+    float warningTimer = 0.0f;
+    float cooldownTimer = 6.0f;
+    bool active = false;
+    bool warning = false;
+    float animTime = 0.0f;
 
     void reset() {
-        state = COOLDOWN;
-        timer = 10.0f;
-        pos = { 0.0f, 1.5f, startZ };
+        pos = Vec3(0.0f, 1.3f, -40.0f);
+        warningTimer = 0.0f;
+        cooldownTimer = 6.0f;
+        active = false;
+        warning = false;
+        animTime = 0.0f;
     }
 
-    bool isWarning() const { return state == WARNING; }
+    bool isWarning() const { return warning; }
 
     bool update(float dt, const Vec3& playerPos, bool playerHiding) {
-        if (state == COOLDOWN) {
-            timer -= dt;
-            if (timer <= 0.0f) {
-                state = WARNING;
-                timer = warningTime;
-                pos.z = startZ;
-                std::cout << "[RUSHER] WARNING! Flicker detected — get into a locker (E)!\n";
+        animTime += dt;
+
+        if (!active && !warning) {
+            cooldownTimer -= dt;
+            if (cooldownTimer <= 0.0f) {
+                warning = true;
+                warningTimer = 2.2f;
+                pos = Vec3(0.0f, 1.3f, -38.0f);
             }
+            return false;
         }
-        else if (state == WARNING) {
-            timer -= dt;
-            if (timer <= 0.0f) {
-                state = CHARGING;
-                std::cout << "[RUSHER] Incoming charge!\n";
+
+        if (warning) {
+            warningTimer -= dt;
+            if (warningTimer <= 0.0f) {
+                warning = false;
+                active = true;
             }
+            return false;
         }
-        else if (state == CHARGING) {
-            pos.z -= chargeSpeed * dt;
+
+        if (active) {
+            pos.z += speed * dt;
+            if (pos.z > 8.0f) {
+                active = false;
+                cooldownTimer = 9.0f;
+                return false;
+            }
 
             if (!playerHiding) {
-                Vec3 half = size * 0.5f;
-                AABB rBox{ pos - half, pos + half };
-                AABB pBox{
-                    { playerPos.x - 0.35f, playerPos.y, playerPos.z - 0.35f },
-                    { playerPos.x + 0.35f, playerPos.y + 1.8f, playerPos.z + 0.35f }
-                };
-                if (rBox.overlaps(pBox)) {
+                float dx = std::abs(playerPos.x - pos.x);
+                float dz = std::abs(playerPos.z - pos.z);
+                float dy = std::abs(playerPos.y - (pos.y - 1.3f));
+                if (dx < 2.2f && dz < 1.8f && dy < 2.2f) {
                     return true;
                 }
             }
-
-            if (pos.z < endZ) {
-                state = COOLDOWN;
-                timer = cooldownTime;
-                pos.z = startZ;
-            }
         }
         return false;
     }
 
-    void draw(const BoxRenderer& box, const Shader& shader) const {
-        if (state != CHARGING) return;
-        box.draw(shader, pos, size, Vec3(0.95f, 0.08f, 0.12f));
-        box.draw(shader, pos, size * 0.72f, Vec3(0.15f, 0.02f, 0.04f));
+    void draw(BoxRenderer& box, Shader& shader) const {
+        if (!active && !warning) return;
+
+        float pulse = 0.5f + 0.5f * std::sin(animTime * 24.0f);
+        Vec3 coreColor = warning
+            ? Vec3(1.0f, 0.25f + 0.55f * pulse, 0.15f)
+            : Vec3(1.0f, 0.10f, 0.18f);
+
+        // Main armored ram chassis
+        box.draw(shader, pos, Vec3(2.4f, 1.5f, 1.8f), Vec3(0.11f, 0.09f, 0.11f));
+        // Upper armor shroud
+        box.draw(shader, pos + Vec3(0.0f, 0.85f, -0.15f), Vec3(1.9f, 0.35f, 1.5f), Vec3(0.18f, 0.12f, 0.14f));
+        // Heavy front hazard bumper
+        box.draw(shader, pos + Vec3(0.0f, -0.45f, 0.95f), Vec3(2.65f, 0.45f, 0.32f), Vec3(0.85f, 0.18f, 0.14f));
+
+        // Twin side thruster pods
+        box.draw(shader, pos + Vec3(-1.45f, 0.0f, -0.2f), Vec3(0.55f, 0.95f, 1.35f), Vec3(0.15f, 0.15f, 0.17f));
+        box.draw(shader, pos + Vec3(1.45f, 0.0f, -0.2f), Vec3(0.55f, 0.95f, 1.35f), Vec3(0.15f, 0.15f, 0.17f));
+        // Glowing thruster vents
+        box.draw(shader, pos + Vec3(-1.45f, 0.0f, -0.92f), Vec3(0.32f, 0.55f, 0.14f), coreColor);
+        box.draw(shader, pos + Vec3(1.45f, 0.0f, -0.92f), Vec3(0.32f, 0.55f, 0.14f), coreColor);
+
+        // Pulsing front eye core
+        box.draw(shader, pos + Vec3(0.0f, 0.18f, 0.96f), Vec3(1.45f, 0.36f, 0.18f), coreColor);
+        box.draw(shader, pos + Vec3(0.0f, 0.18f, 1.05f), Vec3(0.55f, 0.18f, 0.12f), Vec3(1.0f, 0.92f, 0.85f));
     }
 };
 
-// ---------------------------------------------------------------------------
-// 2. THE SENTINEL (Stationary Blocker)
-// Draws a floor detection radius indicator (outer = standing, inner = crouch).
-// Counterplay: Crouch-sneak (Ctrl/C) lowers detection radius so you can slip past.
-// ---------------------------------------------------------------------------
 struct Sentinel {
-    Vec3 pos{ 0.0f, 1.3f, 0.0f };
-    Vec3 size{ 1.1f, 2.6f, 1.1f };
-    float standDetectRadius = 3.2f;
-    float crouchDetectRadius = 1.4f;
+    Vec3 pos = Vec3(-8.5f, 1.3f, -20.0f);
+    float detectRadius = 5.2f;
+    float timeAcc = 0.0f;
+    bool alert = false;
 
-    bool checkPlayerCaught(const Vec3& playerPos, bool playerCrouching, bool playerHiding) const {
-        if (playerHiding) return false;
-        float dist = Vec3::length(Vec3(playerPos.x - pos.x, 0.0f, playerPos.z - pos.z));
-        float threshold = playerCrouching ? crouchDetectRadius : standDetectRadius;
-        return dist < threshold && std::fabs(playerPos.y - (pos.y - size.y * 0.5f)) < 1.5f;
+    bool checkPlayerCaught(const Vec3& playerPos, bool playerCrouching, bool playerHiding) {
+        if (playerHiding) {
+            alert = false;
+            return false;
+        }
+        float dx = playerPos.x - pos.x;
+        float dz = playerPos.z - pos.z;
+        float dist = std::sqrt(dx * dx + dz * dz);
+
+        if (dist < detectRadius && !playerCrouching) {
+            alert = true;
+            return true;
+        }
+        alert = (dist < detectRadius * 1.25f && !playerCrouching);
+        return false;
     }
 
-    void draw(const BoxRenderer& box, const Shader& shader) const {
-        // Tall dark-slate turret body
-        box.draw(shader, pos, size, Vec3(0.16f, 0.14f, 0.22f));
-        // Glowing amber eye band
-        box.draw(shader, pos + Vec3(0.0f, 0.7f, 0.0f), Vec3(1.18f, 0.28f, 1.18f), Vec3(0.95f, 0.58f, 0.10f));
+    void draw(BoxRenderer& box, Shader& shader) {
+        timeAcc += 0.016f;
+        float pulse = 0.5f + 0.5f * std::sin(timeAcc * 6.0f);
+        Vec3 eyeColor = alert
+            ? Vec3(1.0f, 0.12f, 0.15f)
+            : Vec3(0.95f, 0.65f + 0.25f * pulse, 0.12f);
 
-        // --- Line-of-Sight / Proximity Floor Indicator ---
-        float floorY = 0.03f;
-        float outer = standDetectRadius * 2.0f;
-        float inner = crouchDetectRadius * 2.0f;
-        Vec3 outerColor(0.95f, 0.58f, 0.10f); // Amber standing zone
-        Vec3 innerColor(0.95f, 0.22f, 0.12f); // Red crouch danger zone
+        // Heavy armored base pedestal
+        box.draw(shader, Vec3(pos.x, 0.25f, pos.z), Vec3(1.5f, 0.5f, 1.5f), Vec3(0.14f, 0.15f, 0.17f));
+        // Central pylon column
+        box.draw(shader, Vec3(pos.x, 1.15f, pos.z), Vec3(0.75f, 1.4f, 0.75f), Vec3(0.22f, 0.23f, 0.26f));
+        // Armored collar rings
+        box.draw(shader, Vec3(pos.x, 1.65f, pos.z), Vec3(1.05f, 0.22f, 1.05f), Vec3(0.12f, 0.13f, 0.15f));
+        // Optic turret head
+        box.draw(shader, Vec3(pos.x, 2.15f, pos.z), Vec3(0.95f, 0.58f, 0.95f), Vec3(0.16f, 0.17f, 0.20f));
+        // Glowing wrap-around optic eye bands
+        box.draw(shader, Vec3(pos.x, 2.15f, pos.z), Vec3(1.02f, 0.18f, 0.65f), eyeColor);
+        box.draw(shader, Vec3(pos.x, 2.15f, pos.z), Vec3(0.65f, 0.18f, 1.02f), eyeColor);
 
-        // Outer radius cross + thin border lines (standing detection)
-        float t = 0.08f;
-        box.draw(shader, Vec3(pos.x, floorY, pos.z + standDetectRadius), Vec3(outer, 0.04f, t), outerColor);
-        box.draw(shader, Vec3(pos.x, floorY, pos.z - standDetectRadius), Vec3(outer, 0.04f, t), outerColor);
-        box.draw(shader, Vec3(pos.x + standDetectRadius, floorY, pos.z), Vec3(t, 0.04f, outer), outerColor);
-        box.draw(shader, Vec3(pos.x - standDetectRadius, floorY, pos.z), Vec3(t, 0.04f, outer), outerColor);
-
-        // Inner radius cross (crouch detection)
-        box.draw(shader, Vec3(pos.x, floorY + 0.01f, pos.z + crouchDetectRadius), Vec3(inner, 0.04f, t), innerColor);
-        box.draw(shader, Vec3(pos.x, floorY + 0.01f, pos.z - crouchDetectRadius), Vec3(inner, 0.04f, t), innerColor);
-        box.draw(shader, Vec3(pos.x + crouchDetectRadius, floorY + 0.01f, pos.z), Vec3(t, 0.04f, inner), innerColor);
-        box.draw(shader, Vec3(pos.x - crouchDetectRadius, floorY + 0.01f, pos.z), Vec3(t, 0.04f, inner), innerColor);
+        // Segmented floor scan-zone markers
+        Vec3 ringColor = alert ? Vec3(0.95f, 0.15f, 0.18f) : Vec3(0.85f, 0.60f, 0.14f);
+        float r = detectRadius;
+        for (int i = 0; i < 12; ++i) {
+            float angle = (static_cast<float>(i) / 12.0f) * 6.28318f + timeAcc * 0.4f;
+            float rx = pos.x + std::cos(angle) * r;
+            float rz = pos.z + std::sin(angle) * r;
+            box.draw(shader, Vec3(rx, 0.04f, rz), Vec3(0.45f, 0.05f, 0.45f), ringColor);
+        }
     }
 };
 
-// ---------------------------------------------------------------------------
-// 3. THE STALKER (Roaming Patrol)
-// Tracks facingDir and draws a visible gaze beam/cone on the floor ahead of it.
-// ---------------------------------------------------------------------------
 struct Stalker {
-    enum State { PATROL, CHASE };
-    State state = PATROL;
-
     std::vector<Vec3> waypoints;
-    int currentWP = 0;
-    Vec3 pos{ -4.5f, 1.1f, -16.5f };
-    Vec3 facingDir{ 1.0f, 0.0f, 0.0f }; // Normalized horizontal direction it is looking
-    Vec3 size{ 0.9f, 2.2f, 0.9f };
-    float patrolSpeed = 2.6f;
-    float chaseSpeed = 5.8f;
-    float detectRange = 6.5f;
-    float loseRange = 11.0f;
+    int currentWaypoint = 0;
+    Vec3 pos = Vec3(-4.5f, 1.1f, -16.5f);
+    Vec3 forward = Vec3(1.0f, 0.0f, 0.0f);
+    float speed = 3.2f;
+    float detectDist = 6.5f;
+    float animTime = 0.0f;
+    bool alert = false;
 
     void reset() {
-        state = PATROL;
-        currentWP = 0;
-        if (!waypoints.empty()) pos = waypoints[0];
-        facingDir = { 1.0f, 0.0f, 0.0f };
+        currentWaypoint = 0;
+        if (!waypoints.empty()) {
+            pos = waypoints[0];
+        }
+        forward = Vec3(1.0f, 0.0f, 0.0f);
+        animTime = 0.0f;
+        alert = false;
     }
 
     bool update(float dt, const Vec3& playerPos, bool playerCrouching, bool playerHiding) {
-        Vec3 flatPlayer(playerPos.x, pos.y, playerPos.z);
-        float distToPlayer = Vec3::length(flatPlayer - pos);
-        float effectiveDetect = playerCrouching ? (detectRange * 0.55f) : detectRange;
+        animTime += dt;
 
-        if (state == PATROL) {
-            if (!playerHiding && distToPlayer < effectiveDetect && std::fabs(playerPos.y) < 1.5f) {
-                state = CHASE;
-                std::cout << "[STALKER] Spotted you! Run or hide in a locker (E)!\n";
+        if (!waypoints.empty()) {
+            Vec3 target = waypoints[currentWaypoint];
+            Vec3 toTarget = target - pos;
+            toTarget.y = 0.0f;
+            float dist = Vec3::length(toTarget);
+            if (dist < 0.25f) {
+                currentWaypoint = (currentWaypoint + 1) % static_cast<int>(waypoints.size());
+            }
+            else {
+                forward = Vec3::normalize(toTarget);
+                pos = pos + forward * (speed * dt);
             }
         }
-        else if (state == CHASE) {
-            if (playerHiding || distToPlayer > loseRange || std::fabs(playerPos.y) > 2.2f) {
-                state = PATROL;
-                std::cout << "[STALKER] Lost sight of you.\n";
+
+        if (playerHiding) {
+            alert = false;
+            return false;
+        }
+
+        Vec3 toPlayer = playerPos - pos;
+        toPlayer.y = 0.0f;
+        float pDist = Vec3::length(toPlayer);
+        float effRange = playerCrouching ? (detectDist * 0.55f) : detectDist;
+
+        if (pDist < effRange && pDist > 0.01f) {
+            Vec3 dir = Vec3::normalize(toPlayer);
+            float dot = Vec3::dot(forward, dir);
+            if (dot > 0.65f) {
+                alert = true;
+                return true;
             }
         }
 
-        Vec3 target = (state == CHASE) ? flatPlayer : waypoints[currentWP];
-        Vec3 toTarget = target - pos;
-        float dist = Vec3::length(toTarget);
-
-        if (dist > 0.05f) {
-            Vec3 dir = Vec3::normalize(toTarget);
-            facingDir = Vec3::normalize({ dir.x, 0.0f, dir.z });
-            float speed = (state == CHASE) ? chaseSpeed : patrolSpeed;
-            pos += dir * (speed * dt);
-        }
-        else if (state == PATROL && !waypoints.empty()) {
-            currentWP = (currentWP + 1) % static_cast<int>(waypoints.size());
-        }
-
-        if (!playerHiding && distToPlayer < 0.85f && std::fabs(playerPos.y) < 1.5f) {
-            return true;
-        }
+        alert = (pDist < effRange * 1.15f);
         return false;
     }
 
-    void draw(const BoxRenderer& box, const Shader& shader) const {
-        Vec3 bodyColor = (state == CHASE) ? Vec3(0.95f, 0.25f, 0.12f) : Vec3(0.55f, 0.20f, 0.65f);
-        box.draw(shader, pos, size, bodyColor);
+    void draw(BoxRenderer& box, Shader& shader) const {
+        float stride = std::sin(animTime * 7.5f) * 0.28f;
+        Vec3 right = Vec3::normalize(Vec3::cross(forward, Vec3(0.0f, 1.0f, 0.0f)));
+        Vec3 eyeColor = alert ? Vec3(1.0f, 0.12f, 0.18f) : Vec3(0.18f, 0.88f, 0.98f);
 
-        // Directional eye visor placed on the front face of the Stalker
-        Vec3 visorPos = pos + Vec3(0.0f, 0.65f, 0.0f) + facingDir * (size.x * 0.48f);
-        box.draw(shader, visorPos, Vec3(0.52f, 0.18f, 0.52f), Vec3(0.95f, 0.92f, 0.85f));
+        // Articulated hunter legs
+        box.draw(shader, Vec3(pos.x, 0.50f, pos.z) - right * 0.26f + forward * stride, Vec3(0.28f, 1.0f, 0.30f), Vec3(0.13f, 0.14f, 0.16f));
+        box.draw(shader, Vec3(pos.x, 0.50f, pos.z) + right * 0.26f - forward * stride, Vec3(0.28f, 1.0f, 0.30f), Vec3(0.13f, 0.14f, 0.16f));
 
-        // --- Visible Gaze Cone / Line-of-Sight on the floor ---
-        Vec3 coneColor = (state == CHASE) ? Vec3(0.95f, 0.22f, 0.12f) : Vec3(0.75f, 0.40f, 0.90f);
-        float floorY = 0.04f;
-        const int segments = 4;
-        for (int i = 1; i <= segments; ++i) {
-            float t = static_cast<float>(i) / static_cast<float>(segments);
-            float distAhead = t * detectRange;
-            float spreadWidth = 0.35f + t * 1.4f; // Widens like a cone as it extends forward
-            Vec3 segPos(
-                pos.x + facingDir.x * distAhead,
-                floorY,
-                pos.z + facingDir.z * distAhead
-            );
-            box.draw(shader, segPos, Vec3(spreadWidth, 0.03f, spreadWidth), coneColor);
+        // Armored torso core
+        box.draw(shader, Vec3(pos.x, 1.35f, pos.z), Vec3(0.95f, 0.88f, 0.72f), Vec3(0.18f, 0.19f, 0.22f));
+        // Heavy shoulder fins
+        box.draw(shader, Vec3(pos.x, 1.62f, pos.z) - right * 0.58f, Vec3(0.30f, 0.52f, 0.55f), Vec3(0.12f, 0.13f, 0.15f));
+        box.draw(shader, Vec3(pos.x, 1.62f, pos.z) + right * 0.58f, Vec3(0.30f, 0.52f, 0.55f), Vec3(0.12f, 0.13f, 0.15f));
+
+        // Head & glowing visor eye
+        Vec3 headPos = Vec3(pos.x, 2.02f, pos.z) + forward * 0.08f;
+        box.draw(shader, headPos, Vec3(0.56f, 0.44f, 0.56f), Vec3(0.14f, 0.15f, 0.18f));
+        box.draw(shader, headPos + forward * 0.28f, Vec3(0.46f, 0.16f, 0.12f), eyeColor);
+
+        // Floor gaze-cone indicator strips
+        Vec3 coneColor = alert ? Vec3(0.98f, 0.16f, 0.20f) : Vec3(0.16f, 0.76f, 0.88f);
+        for (int s = 1; s <= 4; ++s) {
+            float d = static_cast<float>(s) * 1.4f;
+            float spread = 0.22f * static_cast<float>(s);
+            Vec3 center = Vec3(pos.x, 0.05f, pos.z) + forward * d;
+            box.draw(shader, center - right * spread, Vec3(0.26f, 0.05f, 0.26f), coneColor);
+            box.draw(shader, center + right * spread, Vec3(0.26f, 0.05f, 0.26f), coneColor);
         }
     }
 };
