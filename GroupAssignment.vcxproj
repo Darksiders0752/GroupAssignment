@@ -151,6 +151,7 @@
     <ClInclude Include="BoxRenderer.h" />
     <ClInclude Include="Enemies.h" />
     <ClInclude Include="HUD.h" />
+    <ClInclude Include="LevelsExtra.h" />
     <ClInclude Include="Math3D.h" />
     <ClInclude Include="Player.h" />
     <ClInclude Include="Section1.h" />
