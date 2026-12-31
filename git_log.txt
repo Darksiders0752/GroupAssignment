@@ -1,0 +1,56 @@
+f881d01 Create README.md
+ README.md | 41 +++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 41 insertions(+)
+c7a1279 Added Stage Select and How to Play
+ GroupAssignment.cpp | 362 ++++++++++++++++++++++++++++++++++++++++++++++++----
+ Shader.h            |  60 ++++++++-
+ 2 files changed, 387 insertions(+), 35 deletions(-)
+9afd396 Added some things..
+ GroupAssignment.cpp |   2 +-
+ LevelsExtra.h       | 161 ++++++++++++++++++++++++++++++++++++++--------------
+ Section1.h          | 125 ++++++++++++++++++++++++----------------
+ 3 files changed, 196 insertions(+), 92 deletions(-)
+7c40afc Added new levels.
+ Enemies.h                       | 519 ++++++++++++++++++++++++++-------------
+ GroupAssignment.cpp             | 530 ++++++++++++++++++----------------------
+ GroupAssignment.vcxproj         |   1 +
+ GroupAssignment.vcxproj.filters |   3 +
+ HUD.h                           |   2 +
+ LevelsExtra.h                   | 193 +++++++++++++++
+ 6 files changed, 781 insertions(+), 467 deletions(-)
+b64759c Just adding some bs
+ Enemies.h           |  21 +++----
+ GroupAssignment.cpp | 170 +++++++++++++++++++++++++++++++++++-----------------
+ HUD.h               |   8 +++
+ Math3D.h            |   9 +--
+ Player.h            |  47 ++++++++-------
+ Section1.h          |   5 +-
+ Section2.h          |  13 ++--
+ Shader.h            |   5 +-
+ World.h             |   3 +-
+ 9 files changed, 179 insertions(+), 102 deletions(-)
+e2c1da6 1. Polish enemies model
+ Enemies.h           | 351 ++++++++++++++++++++------------------
+ GroupAssignment.cpp | 478 ++++++++++++++++++++++++++++++++++++----------------
+ HUD.h               | 175 ++++++++++++++-----
+ 3 files changed, 659 insertions(+), 345 deletions(-)
+46e678c Add project files.
+ BoxRenderer.h                   |  96 +++++++
+ Enemies.h                       | 218 ++++++++++++++++
+ GroupAssignment.cpp             | 382 ++++++++++++++++++++++++++++
+ GroupAssignment.slnx            |   7 +
+ GroupAssignment.vcxproj         | 174 +++++++++++++
+ GroupAssignment.vcxproj.filters |  54 ++++
+ HUD.h                           |  90 +++++++
+ Math3D.h                        | 141 +++++++++++
+ Player.h                        | 539 ++++++++++++++++++++++++++++++++++++++++
+ Section1.h                      | 113 +++++++++
+ Section2.h                      | 202 +++++++++++++++
+ Shader.h                        | 122 +++++++++
+ World.h                         |  34 +++
+ packages.config                 |   6 +
+ 14 files changed, 2178 insertions(+)
+d0eb498 Add .gitattributes and .gitignore.
+ .gitattributes |  63 ++++++++++
+ .gitignore     | 363 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 426 insertions(+)

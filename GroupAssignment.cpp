@@ -216,7 +216,7 @@ int main() {
     double lastTime = glfwGetTime();
 
     // --- Debug Overlay / FPS Counter tracking (outside the while loop) ---
-    double fpsTimer = 0.0;
+    double fpsLastTime = glfwGetTime();
     int frameCount = 0;
     float currentFPS = 0.0f;
     bool showDebugOverlay = true;
@@ -249,13 +249,14 @@ int main() {
         }
         prevInsertPressed = insertPressed;
 
-        // --- FPS Calculation & Title Bar Debug Overlay ---
+        // --- FPS Calculation using glfwGetTime() directly ---
         frameCount++;
-        fpsTimer += dt;
-        if (fpsTimer >= 0.25) {
-            currentFPS = static_cast<float>(frameCount / fpsTimer);
+        double fpsNow = glfwGetTime();
+        double fpsElapsed = fpsNow - fpsLastTime;
+        if (fpsElapsed >= 0.25) {
+            currentFPS = static_cast<float>(frameCount / fpsElapsed);
             frameCount = 0;
-            fpsTimer = 0.0;
+            fpsLastTime = fpsNow;
 
             if (showDebugOverlay) {
                 char titleBuf[160];
