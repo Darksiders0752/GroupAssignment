@@ -489,7 +489,7 @@ int main() {
             hud.drawRect(0.0f, 0.0f, 0.004f / aspect, crossH * 1.4f, highlight ? 0.25f : 0.95f, 0.95f, 0.95f, 0.85f);
 
             if (isParkour) {
-                float levelLen = (currentLevel == 3) ? 156.0f : 90.0f;
+                float levelLen = (currentLevel == 3) ? 466.0f : 279.0f;
                 float progress = clampFloat((4.0f - gPlayer.pos.z) / levelLen, 0.0f, 1.0f);
                 hud.drawRect(0.0f, 0.90f, 0.70f, 0.032f, 0.10f, 0.10f, 0.10f, 0.65f);
                 hud.drawRect(-0.35f + (progress * 0.35f), 0.90f, progress * 0.70f, 0.020f, 0.20f, 0.85f, 0.40f, 0.90f);
